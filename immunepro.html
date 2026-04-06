@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BioSim: Herd Immunity Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+        canvas {
+            touch-action: none;
+        }
+        input[type=range] {
+            -webkit-appearance: none; 
+            background: transparent; 
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -6px; 
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #334155;
+            border-radius: 2px;
+        }
+        .stat-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid #334155;
+        }
+        #summary-report {
+            display: none;
+            animation: slideUp 0.5s ease-out;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <!-- Navbar -->
+    <nav class="bg-slate-900 border-b border-slate-800 p-4 sticky top-0 z-50 shadow-lg">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center">
+            <div class="flex items-center gap-3 mb-4 md:mb-0">
+                <i class="fa-solid fa-virus text-rose-500 text-2xl"></i>
+                <div>
+                    <h1 class="text-xl font-bold text-white tracking-wide">BioSim <span class="text-xs bg-rose-600 px-2 py-0.5 rounded text-white ml-2">PROJECT</span></h1>
+                    <p class="text-xs text-slate-400">Interactive Herd Immunity Experiment</p>
+                </div>
+            </div>
+            <div class="flex gap-4 text-sm text-slate-300">
+                <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-emerald-400 block"></span> Healthy</div>
+                <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-rose-500 block"></span> Infected</div>
+                <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-blue-500 block"></span> Recovered</div>
+                <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-yellow-400 block"></span> Vaccinated</div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="flex-grow p-4 md:p-6 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Controls & Report (Left) -->
+        <div class="lg:col-span-3 space-y-4">
+            <div class="stat-card rounded-xl p-5 shadow-xl">
+                <h2 class="text-lg font-semibold text-white mb-4 border-b border-slate-700 pb-2"><i class="fa-solid fa-sliders mr-2 text-sky-400"></i>Variables</h2>
+                <div class="space-y-6">
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <label class="text-sm font-medium text-slate-300">Population Size</label>
+                            <span id="val-pop" class="text-xs font-mono text-sky-400">150</span>
+                        </div>
+                        <input type="range" id="pop-size" min="50" max="300" value="150" class="w-full">
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <label class="text-sm font-medium text-slate-300">Vaccination Rate</label>
+                            <span id="val-vac" class="text-xs font-mono text-yellow-400">0%</span>
+                        </div>
+                        <input type="range" id="vac-rate" min="0" max="95" value="0" class="w-full">
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <label class="text-sm font-medium text-slate-300">Social Distancing</label>
+                            <span id="val-dist" class="text-xs font-mono text-emerald-400">5</span>
+                        </div>
+                        <input type="range" id="dist-rate" min="0" max="20" value="5" class="w-full">
+                    </div>
+
+                    <div class="pt-2 flex gap-2">
+                        <button id="btn-start" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg font-semibold transition shadow-lg">Run</button>
+                        <button id="btn-reset" class="flex-1 bg-slate-700 hover:bg-slate-600 text-white py-2 rounded-lg font-semibold transition">Reset</button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Summary Report Section -->
+            <div id="summary-report" class="stat-card rounded-xl p-5 border-emerald-500/50">
+                <h3 class="text-sm font-bold text-emerald-400 uppercase mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-clipboard-check"></i> Analysis Report
+                </h3>
+                <div id="report-stats" class="grid grid-cols-2 gap-2 mb-4">
+                    <div class="bg-slate-800/50 p-2 rounded border border-slate-700">
+                        <p class="text-[10px] text-slate-400 uppercase">Ever Infected</p>
+                        <p id="rep-inf-perc" class="text-lg font-bold text-rose-400">0%</p>
+                    </div>
+                    <div class="bg-slate-800/50 p-2 rounded border border-slate-700">
+                        <p class="text-[10px] text-slate-400 uppercase">Healthy Now</p>
+                        <p id="rep-heal-perc" class="text-lg font-bold text-emerald-400">0%</p>
+                    </div>
+                </div>
+                <div class="space-y-4">
+                    <div>
+                        <p class="text-[10px] font-bold text-sky-400 uppercase">1. Environment Setup</p>
+                        <p id="report-density" class="text-xs text-slate-200 font-bold mt-1"></p>
+                    </div>
+                    <div>
+                        <p class="text-[10px] font-bold text-sky-400 uppercase">2. Observation</p>
+                        <p id="report-spread-status" class="text-xs text-slate-200 font-bold mt-1"></p>
+                    </div>
+                    <div>
+                        <p class="text-[10px] font-bold text-sky-400 uppercase">3. Primary Reason</p>
+                        <p id="report-reason" class="text-[11px] text-slate-400 leading-relaxed mt-1 italic"></p>
+                    </div>
+                    <div class="pt-2 border-t border-slate-700">
+                        <p class="text-[10px] font-bold text-emerald-400 uppercase">4. Outcome</p>
+                        <p id="report-outcome" class="text-[11px] text-slate-300 mt-1"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stat-card rounded-xl p-5">
+                <h3 class="text-sm font-bold text-slate-200 mb-2">Hypothesis</h3>
+                <div class="text-xs text-slate-400 leading-relaxed space-y-2">
+                    <p>"The virus will spread rapidly in <b>densely populated</b> areas because people are closer together, increasing the chance of contact."</p>
+                    <p class="border-t border-slate-700 pt-2 text-sky-400">"Crucially, high <b>peak cases</b> represent a turning point: they may lead to elimination through mass recovery, but also signify a high risk where many people may pass away."</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Graph (Center Stage) -->
+        <div class="lg:col-span-6 flex flex-col gap-4">
+            <div class="stat-card rounded-xl p-6 h-full flex flex-col border border-slate-700">
+                <h3 class="text-lg font-bold text-slate-200 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-chart-line text-rose-500"></i> Infection Curve
+                </h3>
+                <div class="flex-grow bg-slate-950 rounded-lg border border-slate-800 relative overflow-hidden">
+                    <canvas id="graphCanvas" class="w-full h-full block"></canvas>
+                </div>
+                <div class="flex justify-between text-xs text-slate-500 mt-3 font-mono">
+                    <span>Experiment Start</span>
+                    <span>Progression &rarr;</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Simulator & Stats (Right) -->
+        <div class="lg:col-span-3 space-y-4">
+            <!-- Mini Simulator View -->
+            <div class="relative w-full aspect-square bg-slate-950 rounded-xl overflow-hidden shadow-xl border border-slate-700">
+                <canvas id="simCanvas" class="w-full h-full block"></canvas>
+                <div id="overlay" class="absolute inset-0 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm z-10 text-center p-4">
+                    <div>
+                        <i id="overlay-icon" class="fa-solid fa-flask text-2xl text-sky-400 mb-2"></i>
+                        <h4 id="overlay-title" class="text-sm font-bold text-white">Simulator Ready</h4>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Stats -->
+            <div class="grid grid-cols-2 gap-3">
+                <div class="stat-card p-3 rounded-lg text-center">
+                    <p class="text-[10px] text-slate-400 uppercase font-bold">Infected</p>
+                    <p id="stat-infected" class="text-2xl font-mono font-bold text-rose-500">0</p>
+                </div>
+                <div class="stat-card p-3 rounded-lg text-center">
+                    <p class="text-[10px] text-slate-400 uppercase font-bold">Healthy</p>
+                    <p id="stat-healthy" class="text-2xl font-mono font-bold text-emerald-400">0</p>
+                </div>
+            </div>
+            
+            <div class="stat-card p-4 rounded-xl text-center">
+                <p class="text-xs text-slate-400 uppercase mb-1">Peak Cases</p>
+                <p id="stat-peak" class="text-3xl font-mono font-bold text-orange-400">0</p>
+            </div>
+
+            <div class="stat-card p-4 rounded-xl">
+                 <p class="text-[10px] text-slate-500 uppercase mb-2 font-bold">Current Status</p>
+                 <div id="status-msg" class="text-xs text-slate-400 italic">Configure and click run.</div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Project Footer Note -->
+    <footer class="max-w-7xl mx-auto w-full p-6 mt-auto">
+        <div class="stat-card rounded-xl p-5 border-slate-700">
+            <h4 class="text-xs font-bold text-slate-400 uppercase mb-2 flex items-center gap-2">
+                <i class="fa-solid fa-circle-info text-sky-400"></i> Geographic Context & Model Disclaimer
+            </h4>
+            <p class="text-xs text-slate-400 leading-relaxed">
+                This simulation represents a study of viral transmission within <b>Oromiya, Shaggar, Anfo</b>, covering an estimated area of <b>10 km²</b>. 
+                <br><br>
+                <span class="text-slate-500 italic"><b>Disclaimer:</b> This is a simplified biological model. Real-world dynamics are influenced by complex social and economic factors. This model prioritizes the visualization of biological spread and immunity thresholds.</span>
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const CONFIG = {
+                personRadius: 4,
+                infectionRadius: 10,
+                infectionProb: 0.15,
+                recoveryTime: 300,
+                speed: 1.8,
+                colors: { susceptible: '#34d399', infected: '#f43f5e', recovered: '#3b82f6', vaccinated: '#facc15' }
+            };
+
+            let people = [], animationId, graphData = [], isRunning = false, frameCount = 0, peakInfected = 0;
+            const simCanvas = document.getElementById('simCanvas'), simCtx = simCanvas.getContext('2d');
+            const graphCanvas = document.getElementById('graphCanvas'), graphCtx = graphCanvas.getContext('2d');
+            const overlay = document.getElementById('overlay');
+            const summaryReport = document.getElementById('summary-report');
+            const statusMsg = document.getElementById('status-msg');
+            
+            const inputs = { pop: document.getElementById('pop-size'), vac: document.getElementById('vac-rate'), dist: document.getElementById('dist-rate') };
+            const displays = { 
+                pop: document.getElementById('val-pop'), 
+                vac: document.getElementById('val-vac'), 
+                dist: document.getElementById('val-dist'), 
+                infected: document.getElementById('stat-infected'), 
+                healthy: document.getElementById('stat-healthy'), 
+                peak: document.getElementById('stat-peak'),
+                repInf: document.getElementById('rep-inf-perc'),
+                repHeal: document.getElementById('rep-heal-perc'),
+                repDensity: document.getElementById('report-density'),
+                repSpreadStatus: document.getElementById('report-spread-status'),
+                repReason: document.getElementById('report-reason'),
+                repOutcome: document.getElementById('report-outcome')
+            };
+
+            class Person {
+                constructor(w, h, vacRate, distVal) {
+                    this.x = Math.random() * (w - 10) + 5;
+                    this.y = Math.random() * (h - 10) + 5;
+                    const angle = Math.random() * Math.PI * 2;
+                    
+                    const isRestricted = Math.random() * 20 < distVal;
+                    this.vx = isRestricted ? Math.cos(angle) * 0.2 : Math.cos(angle) * CONFIG.speed;
+                    this.vy = isRestricted ? Math.sin(angle) * 0.2 : Math.sin(angle) * CONFIG.speed;
+                    
+                    this.status = Math.random() * 100 < vacRate ? 'vaccinated' : 'susceptible';
+                    this.timer = 0;
+                }
+                move(w, h) {
+                    this.x += this.vx; this.y += this.vy;
+                    if (this.x < 4 || this.x > w - 4) this.vx *= -1;
+                    if (this.y < 4 || this.y > h - 4) this.vy *= -1;
+                    if (this.status === 'infected' && ++this.timer > CONFIG.recoveryTime) this.status = 'recovered';
+                }
+                draw(ctx) {
+                    ctx.beginPath(); ctx.arc(this.x, this.y, CONFIG.personRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = CONFIG.colors[this.status]; ctx.fill();
+                    if (this.status === 'infected') {
+                        ctx.beginPath(); ctx.arc(this.x, this.y, CONFIG.infectionRadius, 0, Math.PI * 2);
+                        ctx.fillStyle = 'rgba(244, 63, 94, 0.2)'; ctx.fill();
+                    }
+                }
+            }
+
+            function initSimulation() {
+                simCanvas.width = simCanvas.offsetWidth; simCanvas.height = simCanvas.offsetHeight;
+                graphCanvas.width = graphCanvas.offsetWidth; graphCanvas.height = graphCanvas.offsetHeight;
+                people = []; graphData = [0]; frameCount = 0; peakInfected = 0;
+                summaryReport.style.display = 'none';
+                statusMsg.innerText = "System ready.";
+                
+                const pop = parseInt(inputs.pop.value), vac = parseInt(inputs.vac.value), dist = parseFloat(inputs.dist.value);
+                for (let i = 0; i < pop; i++) people.push(new Person(simCanvas.width, simCanvas.height, vac, dist));
+                let p0 = people.find(p => p.status !== 'vaccinated') || people[0];
+                if (p0) p0.status = 'infected';
+                updateStats(); drawGraph();
+            }
+
+            function animate() {
+                if (!isRunning) return;
+                simCtx.clearRect(0, 0, simCanvas.width, simCanvas.height);
+                people.forEach(p => { p.move(simCanvas.width, simCanvas.height); p.draw(simCtx); });
+                
+                for (let i = 0; i < people.length; i++) {
+                    for (let j = i + 1; j < people.length; j++) {
+                        const p1 = people[i], p2 = people[j];
+                        const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+                        if (dist < CONFIG.infectionRadius * 2) {
+                            if (p1.status === 'infected' && p2.status === 'susceptible' && Math.random() < CONFIG.infectionProb) p2.status = 'infected';
+                            if (p2.status === 'infected' && p1.status === 'susceptible' && Math.random() < CONFIG.infectionProb) p1.status = 'infected';
+                        }
+                    }
+                }
+                
+                if (++frameCount % 5 === 0) {
+                    const infCount = people.filter(p => p.status === 'infected').length;
+                    graphData.push(infCount);
+                    if (infCount > peakInfected) peakInfected = infCount;
+                    updateStats();
+                }
+                
+                drawGraph();
+
+                const activeInfections = people.filter(p => p.status === 'infected').length;
+                if (activeInfections === 0 && frameCount > 50) {
+                    endSimulation();
+                } else {
+                    animationId = requestAnimationFrame(animate);
+                }
+            }
+
+            function endSimulation() {
+                isRunning = false;
+                cancelAnimationFrame(animationId);
+                
+                const recovered = people.filter(p => p.status === 'recovered').length;
+                const totalPopulation = people.length;
+                const susceptibleRemaining = people.filter(p => p.status === 'susceptible').length;
+                const vaccinated = people.filter(p => p.status === 'vaccinated').length;
+                const healthyNow = susceptibleRemaining + vaccinated;
+                
+                const percInfEver = ((recovered / totalPopulation) * 100).toFixed(1);
+                const percHealNow = ((healthyNow / totalPopulation) * 100).toFixed(1);
+                
+                overlay.style.display = 'flex';
+                document.getElementById('overlay-title').innerText = "Analysis Complete";
+                document.getElementById('overlay-icon').className = "fa-solid fa-check-circle text-2xl text-emerald-400 mb-2";
+                
+                summaryReport.style.display = 'block';
+                displays.repInf.innerText = percInfEver + "%";
+                displays.repHeal.innerText = percHealNow + "%";
+
+                const popSize = parseInt(inputs.pop.value);
+                const vacRate = parseInt(inputs.vac.value);
+                const distRate = parseInt(inputs.dist.value);
+
+                // 1. Classification
+                const isDense = popSize >= 180;
+                displays.repDensity.innerText = isDense ? "DENSELY POPULATED Area" : "SPARSELY POPULATED Area";
+
+                // 2. Spread Observation
+                const didSpreadSignificantly = percInfEver > 20;
+                displays.repSpreadStatus.innerText = didSpreadSignificantly ? "RESULT: VIRUS SPREAD WIDELY" : "RESULT: VIRUS SPREAD MINIMALLY";
+
+                // 3. The "Why" - Detailed Logic
+                let reason = "";
+                if (isDense && didSpreadSignificantly) {
+                    reason = "High population density created an environment with constant physical overlap. Even with some distancing, the number of potential contacts was too high for the virus to be contained.";
+                } else if (!isDense && didSpreadSignificantly) {
+                    reason = "Despite the sparse population, the virus spread because the 'Vaccination Barrier' was too weak. Individual movements eventually brought the virus to every corner of the community.";
+                } else if (isDense && !didSpreadSignificantly) {
+                    reason = "Spread was prevented even in a dense area because the High Vaccination Rate created 'Herd Immunity'—the virus simply hit too many immune targets and died out.";
+                } else {
+                    reason = "The sparse population provided natural physical distancing. Individuals were spaced out enough that the chain of transmission was broken before reaching many people.";
+                }
+                displays.repReason.innerText = reason;
+
+                // 4. Outcome Analysis
+                if (vacRate >= 65) {
+                    displays.repOutcome.innerText = "Final elimination achieved through Vaccination. Public health intervention blocked the biological path of the virus.";
+                } else if (percInfEver > 70) {
+                    displays.repOutcome.innerText = "Final elimination achieved through Pathogen Saturation. The virus ran out of human 'fuel' after a massive, high-risk outbreak.";
+                } else {
+                    displays.repOutcome.innerText = "Final elimination achieved through Physical Distancing and localized recovery. Individual space acted as a shield.";
+                }
+            }
+
+            function updateStats() {
+                const inf = people.filter(p => p.status === 'infected').length;
+                displays.infected.innerText = inf;
+                displays.healthy.innerText = people.filter(p => p.status !== 'infected').length;
+                displays.peak.innerText = peakInfected;
+                if (isRunning) statusMsg.innerText = `Active cases: ${inf}`;
+            }
+
+            function drawGraph() {
+                const ctx = graphCtx, w = graphCanvas.width, h = graphCanvas.height;
+                ctx.clearRect(0, 0, w, h);
+                if (graphData.length < 2) return;
+                const xStep = w / (graphData.length - 1), yScale = (h - 20) / parseInt(inputs.pop.value);
+                
+                ctx.beginPath(); ctx.moveTo(0, h);
+                for (let i = 0; i < graphData.length; i++) ctx.lineTo(i * xStep, h - (graphData[i] * yScale));
+                ctx.lineTo((graphData.length - 1) * xStep, h); ctx.closePath();
+                const grad = ctx.createLinearGradient(0, 0, 0, h);
+                grad.addColorStop(0, 'rgba(244, 63, 94, 0.4)'); grad.addColorStop(1, 'rgba(244, 63, 94, 0)');
+                ctx.fillStyle = grad; ctx.fill();
+
+                ctx.beginPath(); ctx.moveTo(0, h - (graphData[0] * yScale));
+                for (let i = 1; i < graphData.length; i++) ctx.lineTo(i * xStep, h - (graphData[i] * yScale));
+                ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.stroke();
+            }
+
+            inputs.pop.oninput = (e) => { displays.pop.innerText = e.target.value; initSimulation(); };
+            inputs.vac.oninput = (e) => { displays.vac.innerText = e.target.value + '%'; initSimulation(); };
+            inputs.dist.oninput = (e) => { displays.dist.innerText = e.target.value; initSimulation(); };
+
+            document.getElementById('btn-start').onclick = () => {
+                if (isRunning) return;
+                initSimulation();
+                isRunning = true;
+                overlay.style.display = 'none';
+                animate();
+            };
+
+            document.getElementById('btn-reset').onclick = () => {
+                isRunning = false; cancelAnimationFrame(animationId);
+                overlay.style.display = 'flex';
+                document.getElementById('overlay-title').innerText = "Simulator Ready";
+                document.getElementById('overlay-icon').innerHTML = `<i class="fa-solid fa-flask text-2xl text-sky-400"></i>`;
+                initSimulation();
+            };
+
+            initSimulation();
+        });
+    </script>
+</body>
+</html>
